@@ -1,0 +1,44 @@
+(()=>{const AV=['🦁','🐯','🐺','🦅','🐉','🤖','🥷','👑','🦊','🐼'],BN=['#7b2ff7,#4cc9f0','#ff4d6d,#ffb703','#0f9d8a,#a3e635','#111827,#b91c1c','#1d4ed8,#d946ef','#7a5a12,#ffe066'];
+const E=(tag,css,text)=>{const e=document.createElement(tag);if(css)e.style.cssText=css;if(text!==undefined)e.textContent=text;return e},Btn=(t,f)=>{const b=E('button','',t);b.onclick=f;return b};
+const av=n=>+get(n+':av')||0,bn=n=>+get(n+':bn')||0,grad=i=>`linear-gradient(135deg,${BN[i]||BN[0]})`;
+const ava=(a,b,s)=>E('span',`display:inline-grid;place-items:center;flex:none;width:${s}px;height:${s}px;border-radius:50%;font-size:${s*.55}px;background:${grad(b)};border:2px solid #fff`,AV[a]||AV[0]);
+face=(u,s)=>ava(av(u),bn(u),s);
+const card=(name,a,b,sub)=>{const d=E('div',`width:100%;border-radius:18px;padding:14px;display:flex;gap:12px;align-items:center;text-align:left;background:${grad(b)};box-shadow:0 6px 18px #0008`),t=E('div','flex:1;text-shadow:0 1px 4px #000'),h=E('b','font-size:20px',name);h.append(tick(name));t.append(h,E('div','font-size:13px',sub));d.append(ava(a,b,64),t);return d};
+const oldProfile=profile;profile=()=>{oldProfile();const pf=$('pf');pf.innerHTML='';pf.append(card(get(user+':nick')||user,av(user),bn(user),`@${user} • Lv ${lvOf(user)} • ${xpOf(user)} XP • ID ${me().id}`));$('pname').textContent='';
+const row=(title,list,key,draw)=>{pf.append(E('b','display:block;margin:10px 0 4px',title));const r=E('div','display:flex;gap:6px;flex-wrap:wrap;justify-content:center');list.forEach((v,i)=>{const b=Btn('',()=>{put(user+':'+key,i);badge();profile()});b.style.cssText='padding:2px;border-radius:12px;border:3px solid '+((+get(user+':'+key)||0)===i?'#fff':'transparent');b.append(draw(v,i));r.append(b)});pf.append(r)};
+row('Avatar',AV,'av',(v,i)=>ava(i,bn(user),40));row('Banner',BN,'bn',(v,i)=>E('span',`display:block;width:74px;height:34px;border-radius:8px;background:${grad(i)}`))};
+document.querySelectorAll('#prof button').forEach(b=>{if(b.textContent.includes('profile picture'))b.remove()});
+// lobby
+let host=null,uid=null,stream=null,muted=false,voiceAt=0,busy=false,note='';const pcs={};
+const url=async p=>`${FB.db}/${p}.json?auth=${await token(user)}`,db=async(p,m,d)=>call(await url(p),m?{method:m,body:d===undefined?undefined:JSON.stringify(d)}:undefined);
+const online=()=>user!=='Guest'&&get(user+':rt')&&get(user+':uid');
+const say=t=>{note=t;$('lmsg').textContent=t};
+const mine=()=>({name:user,nick:(get(user+':nick')||user).slice(0,20),av:av(user),bn:bn(user),voice:voiceAt,at:Date.now()});
+async function join(h){uid=get(user+':uid');host=h;await db(`lobbies/${h}/members/${uid}`,'PUT',mine())}
+async function leave(){const h=host;host=null;stopVoice();if(h)try{await db(`lobbies/${h}/members/${uid}`,'DELETE')}catch(e){}draw({})}
+function drop(k){const p=pcs[k];if(p){p.pc.close();p.audio.remove();delete pcs[k]}}
+function stopVoice(){Object.keys(pcs).forEach(drop);if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}voiceAt=0}
+async function voice(){if(stream){muted=!muted;stream.getAudioTracks()[0].enabled=!muted;return tick_()}try{stream=await navigator.mediaDevices.getUserMedia({audio:true});muted=false;voiceAt=Date.now();say('Voice on');await db(`lobbies/${host}/members/${uid}`,'PUT',mine())}catch(e){say('Microphone not allowed or not available')}}
+function peer(k,sid){drop(k);const pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'}]}),audio=E('audio');audio.autoplay=true;document.body.append(audio);stream.getTracks().forEach(t=>pc.addTrack(t,stream));pc.ontrack=e=>{audio.srcObject=e.streams[0];audio.play().catch(()=>{})};return pcs[k]={pc,audio,sid,made:Date.now()}}
+const gathered=pc=>new Promise(r=>{if(pc.iceGatheringState==='complete')return r();pc.addEventListener('icegatheringstatechange',()=>pc.iceGatheringState==='complete'&&r());setTimeout(r,2500)});
+async function send(k,p,sid){await gathered(p.pc);await db(`lobbies/${host}/signals/${k}/${uid}`,'PUT',{sid,type:p.pc.localDescription.type,sdp:p.pc.localDescription.sdp})}
+async function talk(members,signals){for(const k in pcs)if(!members[k]||!members[k].voice)drop(k);if(!stream)return;
+for(const [k,m] of Object.entries(members)){if(k===uid||!m.voice)continue;const caller=uid<k,sid=caller?voiceAt+'_'+m.voice:m.voice+'_'+voiceAt,s=(signals[uid]||{})[k];let p=pcs[k];
+if(p&&(p.sid!==sid||/failed|closed/.test(p.pc.connectionState))){drop(k);p=null}
+if(caller){if(!p){p=peer(k,sid);await p.pc.setLocalDescription(await p.pc.createOffer());await send(k,p,sid)}else if(s&&s.sid===sid&&s.type==='answer'&&p.pc.signalingState==='have-local-offer')await p.pc.setRemoteDescription({type:s.type,sdp:s.sdp});else if(Date.now()-p.made>20000&&p.pc.connectionState!=='connected')drop(k)}
+else if(s&&s.sid===sid&&s.type==='offer'&&!p){p=peer(k,sid);await p.pc.setRemoteDescription({type:'offer',sdp:s.sdp});await p.pc.setLocalDescription(await p.pc.createAnswer());await send(k,p,sid)}}}
+function draw(members){const l=$('lmem');l.innerHTML='';const list=Object.entries(members);for(let i=0;i<4;i++){const e=list[i];if(e){const [k,m]=e,c=pcs[k]&&pcs[k].pc.connectionState==='connected';l.append(card(m.nick||m.name,m.av,m.bn,(k===host?'👑 Leader • ':'')+(m.voice?(k===uid?(muted?'🔇 Muted':'🎙️ Mic on'):c?'🔊 Connected':'🎙️ In voice'):'Mic off')))}else l.append(E('div','width:100%;border:2px dashed #4cdbff66;border-radius:18px;padding:18px;color:#8aa','+ Empty slot'))}
+$('lmic').textContent=!stream?'🎙️ Join voice':muted?'🔇 Unmute':'🔊 Mute';$('lmic').style.display=$('lleave').style.display=host?'':'none';$('lmake').style.display=host?'none':''}
+async function tick_(){if(!host||busy)return;busy=true;try{await db(`lobbies/${host}/members/${uid}`,'PUT',mine());const all=await db(`lobbies/${host}`)||{},now=Date.now(),members={};for(const [k,m] of Object.entries(all.members||{}))if(now-m.at<20000)members[k]=m;
+if(host!==uid&&!members[host]){await leave();say('The leader left the lobby')}else{await talk(members,all.signals||{});draw(members)}}catch(e){say('Lobby error: '+e.message)}finally{busy=false}}
+async function invite(name){if(!online())return say('Log in with internet first');try{if(!host){await join(get(user+':uid'))}if(host!==uid)return say('Only the leader can invite');const found=await call(`${FB.db}/players.json?orderBy=%22name%22&equalTo=%22${name}%22`),to=Object.keys(found||{})[0];if(!to)return say('That friend is not online-registered');await db(`lobbies/${uid}/allow/${to}`,'PUT',true);await db(`invites/${to}/${uid}`,'PUT',{name:user,at:Date.now()});say('Invite sent to '+name);tick_()}catch(e){say('Invite failed. Check the Firebase rules ('+e.message+')')}}
+let asking=false;
+async function inbox(){if(!online()||asking||cur==='city')return;try{const id=get(user+':uid'),all=await db('invites/'+id)||{};for(const [from,v] of Object.entries(all)){if(Date.now()-v.at>60000||!me().friends.includes(v.name)||from===host){await db(`invites/${id}/${from}`,'DELETE');continue}
+asking=true;const box=E('div','position:fixed;left:12px;right:12px;top:12px;z-index:90;background:#1c3153;border:2px solid #4cdbff;border-radius:16px;padding:14px'),done=()=>{box.remove();asking=false;db(`invites/${id}/${from}`,'DELETE').catch(()=>{})};box.append(E('b','display:block;margin-bottom:8px','🎮 '+v.name+' invited you to a lobby'),Btn('✅ Join',async()=>{done();try{if(host)await leave();await join(from);open_();tick_()}catch(e){say('Could not join: '+e.message)}}),Btn('✖ Decline',done));document.body.append(box);break}}catch(e){}}
+function open_(){stop();show('lobby');const l=$('lfriends');l.innerHTML='';const f=me().friends;if(!f.length)l.append(E('div','color:#8aa','No friends yet. Add them by ID in your profile.'));f.forEach(n=>l.append(Btn('➕ Invite '+n,()=>invite(n))));say(online()?note:'Log in (with internet) to use the lobby');draw({});tick_()}
+const scr=E('div');scr.id='lobby';scr.className='s';scr.style.justifyContent='flex-start';const bk=Btn('⬅ Back',()=>back());bk.className='back';const id=(t,i,x)=>{const e=E(t,x);e.id=i;return e};
+const mic=Btn('',voice),lv=Btn('🚪 Leave lobby',leave),mk=Btn('🏠 Create lobby',async()=>{if(!online())return say('Log in with internet first');try{await join(get(user+':uid'));tick_()}catch(e){say('Check the Firebase rules ('+e.message+')')}});mic.id='lmic';lv.id='lleave';mk.id='lmake';
+scr.append(bk,E('h2','margin:0','🎮 Lobby'),id('b','lmsg'),id('div','lmem','display:flex;flex-direction:column;gap:8px'),mk,mic,lv,E('h3','margin:6px 0 0','Invite friends'),id('div','lfriends','display:flex;flex-direction:column;gap:8px'));document.body.append(scr);
+$('rank')&&$('me').parentNode.after(Btn('🎮 Lobby & Voice Chat',open_));
+const oldBack=back;back=()=>{if(cur==='lobby'){show('home');return true}return oldBack()};
+setInterval(tick_,2000);setInterval(inbox,4000);badge();window.lobby={open:open_,invite,voice,get pcs(){return pcs},get host(){return host}}})();
