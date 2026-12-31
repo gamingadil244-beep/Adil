@@ -34,10 +34,10 @@ body{background:linear-gradient(160deg,#1b1450,#0b1020 60%,#08303a) fixed}#home{
 <script src="chess.js"></script><script src="three.min.js"></script>
 <script>
 const $=i=>document.getElementById(i);let cur='home',kind='chess',level=0,timer=0,raf=0,game=new Chess(),sel=null;
-function show(id){cur=id;window.Android&&Android.land(id==='city');document.querySelectorAll('.s').forEach(e=>e.classList.toggle('on',e.id===id))}
+function show(id){cur=id;window.Android&&Android.land(id==='city'||id==='royale');document.querySelectorAll('.s').forEach(e=>e.classList.toggle('on',e.id===id))}
 function stop(){clearTimeout(timer);cancelAnimationFrame(raf)}
 function pick(k){kind=k;$('name').textContent={chess:'CHESS',race:'CAR RACING',ttt:'TIC TAC TOE',rps:'ROCK PAPER SCISSORS'}[k];show('mode')}
-function back(){if(['login','prof','rank','city'].includes(cur)){show('home');return true}if(cur==='home')return false;stop();show(cur==='mode'||cur==='set'||cur==='neon'||cur==='mini'||cur==='cry'?'home':'mode');return true}
+function back(){if(['login','prof','rank','city','royale'].includes(cur)){show('home');return true}if(cur==='home')return false;stop();show(cur==='mode'||cur==='set'||cur==='neon'||cur==='mini'||cur==='cry'?'home':'mode');return true}
 function start(l){stop();level=l;show(kind);if(kind==='chess'){game.reset();sel=null;draw()}else if(kind==='ttt')ttt();else if(kind==='neon')neon();else if(kind==='rps')rps();else race()}
 const G={k:'♚',q:'♛',r:'♜',b:'♝',n:'♞',p:'♟'},V={p:100,n:320,b:330,r:500,q:900,k:0};
 const botTurn=()=>level>0&&game.turn()==='b';
@@ -245,4 +245,4 @@ C.me.position.set(C.x,0,C.z);C.me.rotation.y=C.a;const want=new THREE.Vector3(C.
 C.r.render(C.sc,C.cam);mapDraw();const d=Math.hypot(C.x-C.beacon.position.x,C.z-C.beacon.position.z);$('hud').textContent=`$${C.cash}  •  Trips ${C.trips}  •  Goal ${d|0} m  •  ${Math.abs(C.v*3.6)|0} km/h`;raf=requestAnimationFrame(cityLoop)}
 function openCity(){stop();show('city');if(!CT)buildCity();Object.keys(keys).forEach(k=>keys[k]=0);CT.last=0;raf=requestAnimationFrame(cityLoop)}
 document.querySelectorAll('[data-k]').forEach(b=>{const k=b.dataset.k;b.onpointerdown=e=>{e.preventDefault();keys[k]=1};b.onpointerup=b.onpointercancel=b.onpointerleave=()=>keys[k]=0;b.oncontextmenu=e=>e.preventDefault()});
-</script><script src="online.js"></script><script src="more50.js"></script><script src="lobby.js"></script><script src="GLTFLoader.js"></script><script src="car.js"></script><script src="game.js"></script><script src="xbot.js"></script><script src="japan.js"></script><script>if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js')</script></body></html>
+</script><script src="online.js"></script><script src="more50.js"></script><script src="lobby.js"></script><script src="GLTFLoader.js"></script><script src="car.js"></script><script src="game.js"></script><script src="xbot.js"></script><script src="japan.js"></script><script src="royale.js"></script><script>if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js')</script></body></html>
